@@ -1,0 +1,1483 @@
+{% extends 'base.html' %}
+{% block content %}
+  <div class="page-header">
+    <h1>DB Arrangements</h1>
+  </div>
+
+  <div class="db-arrangements-container">
+    <!-- Sidebar -->
+    <div class="db-sidebar">
+      <div class="db-sidebar-title">
+        <h3>DB Arrangements</h3>
+      </div>
+      <div class="db-sidebar-buttons">
+        <button class="db-sidebar-btn" onclick="showEntity('sources')">
+          <i class="bi bi-database"></i> Sources
+        </button>
+        <button class="db-sidebar-btn" onclick="showEntity('locations')">
+          <i class="bi bi-geo-alt"></i> Locations
+        </button>
+        <button class="db-sidebar-btn" onclick="showEntity('record-owners')">
+          <i class="bi bi-person-badge"></i> Record Owners
+        </button>
+        <button class="db-sidebar-btn" onclick="showEntity('record-types')">
+          <i class="bi bi-tags"></i> Record Types
+        </button>
+        <button class="db-sidebar-btn" onclick="showEntity('book-parts')">
+          <i class="bi bi-book"></i> Book Parts
+        </button>
+        <button class="db-sidebar-btn" onclick="showEntity('record-codes')">
+          <i class="bi bi-list-ul"></i> View Record Codes
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="db-main-content">
+      <!-- Placeholder -->
+      <div class="db-content-placeholder" id="placeholder">
+        <i class="bi bi-arrow-left-circle" style="font-size: 64px; color: var(--text-muted); margin-bottom: 20px;"></i>
+        <h3>Select an option from the sidebar to manage database arrangements</h3>
+        <p class="text-muted">Click on any button to view and manage items</p>
+      </div>
+
+      <!-- Entity View (hidden by default) -->
+      <div class="db-entity-view" id="entityView" style="display: none;">
+        <!-- Header with title, search, and Add New button -->
+        <div class="db-entity-header">
+          <h2 id="entityTitle">Manage Items</h2>
+          <div class="db-entity-actions">
+            <div class="db-search-container">
+              <i class="bi bi-search"></i>
+              <input type="text" id="entitySearch" class="form-control" placeholder="Search items...">
+            </div>
+            <button class="btn btn-success" onclick="showAddModal()">
+              <i class="bi bi-plus-circle"></i> Add New
+            </button>
+          </div>
+        </div>
+
+        <!-- Items List -->
+        <div class="db-items-container">
+          <ul class="list-group" id="itemsList">
+            <!-- Items will be loaded here -->
+          </ul>
+          <div id="emptyState" class="db-empty-state" style="display: none;">
+            <i class="bi bi-inbox" style="font-size: 48px; color: var(--text-muted); margin-bottom: 15px;"></i>
+            <p class="text-muted">No items found</p>
+          </div>
+          
+          <!-- Pagination Controls -->
+          <div class="db-pagination-container" id="paginationContainer" style="display: none;">
+            <div class="db-pagination-info">
+              <label for="itemsPerPage" class="me-2">Items per page:</label>
+              <select id="itemsPerPage" class="form-select form-select-sm" style="width: auto; display: inline-block;">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              <span class="ms-3" id="paginationInfo"></span>
+            </div>
+            <nav>
+              <ul class="pagination pagination-sm mb-0" id="pagination">
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- Record Codes View (Special) -->
+      <div class="db-entity-view" id="recordCodesView" style="display: none;">
+        <div class="db-entity-header">
+          <h2>Record Codes</h2>
+          <div class="db-entity-actions">
+            <div class="db-search-container">
+              <i class="bi bi-search"></i>
+              <input type="text" id="recordCodesSearch" class="form-control" placeholder="Search by owner, type, name, or code...">
+            </div>
+            <button class="btn btn-success" onclick="showAddRecordCodeModal()">
+              <i class="bi bi-plus-circle"></i> Add
+            </button>
+            <button class="btn btn-secondary" onclick="refreshRecordCodes()">
+              <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="table table-striped table-hover" id="recordCodesTable">
+            <thead>
+              <tr>
+                <th>Record Owner</th>
+                <th>Record Type</th>
+                <th>Record Name</th>
+                <th>Code</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="recordCodesTableBody">
+              <!-- Records will be loaded here -->
+            </tbody>
+          </table>
+        </div>
+        
+        <!-- Pagination Controls for Record Codes -->
+        <div class="db-pagination-container" id="recordCodesPaginationContainer" style="display: none;">
+          <div class="db-pagination-info">
+            <label for="recordCodesItemsPerPage" class="me-2">Items per page:</label>
+            <select id="recordCodesItemsPerPage" class="form-select form-select-sm" style="width: auto; display: inline-block;">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span class="ms-3" id="recordCodesPaginationInfo"></span>
+          </div>
+          <nav>
+            <ul class="pagination pagination-sm mb-0" id="recordCodesPagination">
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div class="modal fade" id="addEditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="addEditModalTitle">Add New Item</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="itemForm">
+            <div class="mb-3">
+              <label class="form-label">Code <span class="text-danger">*</span></label>
+              <input type="text" id="codeInput" class="form-control" required maxlength="4" 
+                     placeholder="Enter code (e.g., 001 or 0001)" 
+                     oninput="if(this.value.match(/[a-z]/)) this.value = this.value.toUpperCase(); validateCodeFormat(this); checkDuplicateCode(this)">
+              <small class="form-text text-muted" id="codeHelp"></small>
+              <div class="text-danger" id="codeError" style="display: none; margin-top: 5px;"></div>
+              <div class="text-warning" id="codeWarning" style="display: none; margin-top: 5px; font-weight: 600;">
+                <i class="bi bi-exclamation-triangle"></i> <span id="codeWarningText"></span>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Name <span class="text-danger">*</span></label>
+              <input type="text" id="nameInput" class="form-control" required
+                     oninput="this.value = this.value.toUpperCase(); checkDuplicateName(this)">
+              <div class="text-warning" id="nameWarning" style="display: none; margin-top: 5px; font-weight: 600;">
+                <i class="bi bi-exclamation-triangle"></i> <span id="nameWarningText"></span>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" onclick="saveItem()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Record Code Modal -->
+  <div class="modal fade" id="addRecordCodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Add New Record Code</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addRecordCodeForm">
+            <div class="mb-3">
+              <label class="form-label">Record Owner <span class="text-danger">*</span></label>
+              <select id="addOwnerId" class="form-select" required>
+                <option value="">Select Owner...</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Record Type <span class="text-danger">*</span></label>
+              <select id="addTypeId" class="form-select" required>
+                <option value="">Select Type...</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Record Name <span class="text-danger">*</span></label>
+              <input type="text" id="addRecordName" class="form-control" required
+                     oninput="this.value = this.value.toUpperCase()">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Code <span class="text-danger">*</span></label>
+              <input type="text" id="addCode" class="form-control" required
+                     oninput="if(this.value.match(/[a-z]/)) this.value = this.value.toUpperCase()">
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" onclick="saveRecordCodeAdd()">Add Record Code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Record Code Modal -->
+  <div class="modal fade" id="editRecordCodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Record Code</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="editRecordCodeForm">
+            <div class="mb-3">
+              <label class="form-label">Record Name <span class="text-danger">*</span></label>
+              <input type="text" id="editRecordName" class="form-control" required
+                     oninput="this.value = this.value.toUpperCase()">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Code <span class="text-danger">*</span></label>
+              <input type="text" id="editCode" class="form-control" required
+                     oninput="if(this.value.match(/[a-z]/)) this.value = this.value.toUpperCase()">
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" onclick="saveRecordCodeEdit()">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentEntityType = null;
+    let currentItemId = null;
+    let allItems = [];
+    let filteredItems = [];
+    let currentPage = 1;
+    let itemsPerPage = 10;
+    let currentRecordCodeId = null;
+    let allRecordCodes = [];
+    let filteredRecordCodes = [];
+    let recordCodesCurrentPage = 1;
+    let recordCodesItemsPerPage = 10;
+
+    // Entity type mapping
+    const entityConfig = {
+      'sources': { api: 'sources', display: 'Sources' },
+      'locations': { api: 'locations', display: 'Locations' },
+      'record-owners': { api: 'record-owners', display: 'Record Owners' },
+      'record-types': { api: 'record-types', display: 'Record Types' },
+      'book-parts': { api: 'book-parts', display: 'Book Parts' },
+      'record-codes': { api: 'record-codes', display: 'Record Codes' }
+    };
+
+    function showEntity(entityType) {
+      currentEntityType = entityType;
+      currentItemId = null;
+      
+      // Hide placeholder
+      document.getElementById('placeholder').style.display = 'none';
+      
+      if (entityType === 'record-codes') {
+        // Show record codes view
+        document.getElementById('entityView').style.display = 'none';
+        document.getElementById('recordCodesView').style.display = 'block';
+        loadRecordCodes();
+      } else {
+        // Show regular entity view
+        document.getElementById('recordCodesView').style.display = 'none';
+        document.getElementById('entityView').style.display = 'block';
+        
+        const config = entityConfig[entityType];
+        document.getElementById('entityTitle').textContent = `Manage ${config.display}`;
+
+        // Clear form
+        document.getElementById('itemForm').reset();
+        document.getElementById('codeInput').value = '';
+        document.getElementById('nameInput').value = '';
+
+        // Load items
+        loadItems(entityType);
+      }
+
+      // Update active button
+      document.querySelectorAll('.db-sidebar-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      event.currentTarget.classList.add('active');
+    }
+
+    async function loadItems(entityType) {
+      const config = entityConfig[entityType];
+      try {
+        const response = await fetch(`/api/${config.api}`);
+        const items = await response.json();
+        allItems = items;
+        renderItems(items);
+      } catch (error) {
+        console.error('Error loading items:', error);
+        alert('Error loading items: ' + error.message);
+      }
+    }
+
+    function renderItems(items) {
+      filteredItems = items;
+      currentPage = 1; // Reset to first page when filtering or loading
+      renderPaginatedItems();
+    }
+
+    function renderPaginatedItems() {
+      const list = document.getElementById('itemsList');
+      const emptyState = document.getElementById('emptyState');
+      const paginationContainer = document.getElementById('paginationContainer');
+      
+      if (filteredItems.length === 0) {
+        list.style.display = 'none';
+        emptyState.style.display = 'block';
+        paginationContainer.style.display = 'none';
+        return;
+      }
+
+      list.style.display = 'block';
+      emptyState.style.display = 'none';
+      paginationContainer.style.display = 'flex';
+      list.innerHTML = '';
+      
+      // Calculate pagination
+      const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+      const startIndex = (currentPage - 1) * itemsPerPage;
+      const endIndex = startIndex + itemsPerPage;
+      const pageItems = filteredItems.slice(startIndex, endIndex);
+      
+      // Render items for current page
+      pageItems.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item db-item-row';
+        li.innerHTML = `
+          <div class="db-item-content">
+            <div>
+              <strong>${item.code}</strong>: ${item.name}
+            </div>
+            <div class="db-item-actions">
+              <button class="btn btn-sm btn-primary" onclick="editItem(${item.id}, '${item.code}', '${item.name.replace(/'/g, "\\'")}')">
+                <i class="bi bi-pencil"></i> Edit
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="deleteItem(${item.id})">
+                <i class="bi bi-trash"></i> Delete
+              </button>
+            </div>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+      
+      // Update pagination info
+      const paginationInfo = document.getElementById('paginationInfo');
+      paginationInfo.textContent = `Showing ${startIndex + 1}-${Math.min(endIndex, filteredItems.length)} of ${filteredItems.length} items`;
+      
+      // Render pagination controls
+      renderPagination(totalPages);
+    }
+
+    function renderPagination(totalPages) {
+      const pagination = document.getElementById('pagination');
+      pagination.innerHTML = '';
+      
+      if (totalPages <= 1) {
+        return;
+      }
+      
+      // Previous button
+      const prevLi = document.createElement('li');
+      prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+      prevLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changePage(${currentPage - 1}); return false;">Previous</a>`;
+      pagination.appendChild(prevLi);
+      
+      // Page numbers
+      const maxVisiblePages = 5;
+      let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+      let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+      
+      if (endPage - startPage < maxVisiblePages - 1) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+      }
+      
+      if (startPage > 1) {
+        const firstLi = document.createElement('li');
+        firstLi.className = 'page-item';
+        firstLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changePage(1); return false;">1</a>`;
+        pagination.appendChild(firstLi);
+        
+        if (startPage > 2) {
+          const ellipsisLi = document.createElement('li');
+          ellipsisLi.className = 'page-item disabled';
+          ellipsisLi.innerHTML = `<span class="page-link">...</span>`;
+          pagination.appendChild(ellipsisLi);
+        }
+      }
+      
+      for (let i = startPage; i <= endPage; i++) {
+        const pageLi = document.createElement('li');
+        pageLi.className = `page-item ${i === currentPage ? 'active' : ''}`;
+        pageLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changePage(${i}); return false;">${i}</a>`;
+        pagination.appendChild(pageLi);
+      }
+      
+      if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+          const ellipsisLi = document.createElement('li');
+          ellipsisLi.className = 'page-item disabled';
+          ellipsisLi.innerHTML = `<span class="page-link">...</span>`;
+          pagination.appendChild(ellipsisLi);
+        }
+        
+        const lastLi = document.createElement('li');
+        lastLi.className = 'page-item';
+        lastLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changePage(${totalPages}); return false;">${totalPages}</a>`;
+        pagination.appendChild(lastLi);
+      }
+      
+      // Next button
+      const nextLi = document.createElement('li');
+      nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+      nextLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changePage(${currentPage + 1}); return false;">Next</a>`;
+      pagination.appendChild(nextLi);
+    }
+
+    function changePage(page) {
+      const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+      if (page < 1 || page > totalPages) return;
+      currentPage = page;
+      renderPaginatedItems();
+      // Scroll to top of list
+      document.getElementById('itemsList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function filterItems(searchText) {
+      const filtered = allItems.filter(item => 
+        item.code.toLowerCase().includes(searchText.toLowerCase()) ||
+        item.name.toLowerCase().includes(searchText.toLowerCase())
+      );
+      filteredItems = filtered;
+      currentPage = 1;
+      renderPaginatedItems();
+    }
+
+    // Items per page change handler
+    document.getElementById('itemsPerPage')?.addEventListener('change', (e) => {
+      itemsPerPage = parseInt(e.target.value);
+      currentPage = 1;
+      renderPaginatedItems();
+    });
+
+    // Search functionality
+    document.getElementById('entitySearch')?.addEventListener('input', (e) => {
+      filterItems(e.target.value);
+    });
+
+    let codeCheckTimeout = null;
+    let nameCheckTimeout = null;
+
+    function validateCodeFormat(input) {
+      const code = input.value.trim();
+      const errorDiv = document.getElementById('codeError');
+      const helpText = document.getElementById('codeHelp');
+      const warningDiv = document.getElementById('codeWarning');
+      
+      // Clear previous errors and warnings
+      errorDiv.style.display = 'none';
+      errorDiv.textContent = '';
+      warningDiv.style.display = 'none';
+      
+      if (!code) {
+        helpText.textContent = '';
+        return;
+      }
+
+      // Check based on entity type
+      if (currentEntityType === 'locations' || currentEntityType === 'record-types') {
+        // 3-digit validation
+        if (!code.match(/^\d{1,3}$/)) {
+          errorDiv.textContent = 'Code must contain only digits';
+          errorDiv.style.display = 'block';
+          input.classList.add('is-invalid');
+        } else if (code.length !== 3) {
+          helpText.textContent = `Enter exactly 3 digits (e.g., 001). Current: ${code.length} digit(s)`;
+          helpText.className = 'form-text text-warning';
+          input.classList.remove('is-invalid');
+          // Check for duplicate even if not exactly 3 digits yet (e.g., "1" should check against "001")
+          if (code.match(/^\d{1,3}$/) && code !== '000' && code !== '0') {
+            checkDuplicateCode(input, false);
+          }
+        } else if (code === '000') {
+          errorDiv.textContent = 'Code must start from 001, not 000';
+          errorDiv.style.display = 'block';
+          input.classList.add('is-invalid');
+          helpText.textContent = '';
+        } else {
+          helpText.textContent = 'Valid 3-digit code format';
+          helpText.className = 'form-text text-success';
+          input.classList.remove('is-invalid');
+          input.classList.add('is-valid');
+          // Check for duplicate code immediately when code is complete
+          checkDuplicateCode(input, true);
+        }
+      } else if (currentEntityType === 'record-owners') {
+        // 4-digit validation
+        if (!code.match(/^\d{1,4}$/)) {
+          errorDiv.textContent = 'Code must contain only digits';
+          errorDiv.style.display = 'block';
+          input.classList.add('is-invalid');
+        } else if (code.length !== 4) {
+          helpText.textContent = `Enter exactly 4 digits (e.g., 0001). Current: ${code.length} digit(s)`;
+          helpText.className = 'form-text text-warning';
+          input.classList.remove('is-invalid');
+          // Check for duplicate even if not exactly 4 digits yet (e.g., "1" should check against "0001")
+          if (code.match(/^\d{1,4}$/) && code !== '0000' && code !== '0') {
+            checkDuplicateCode(input, false);
+          }
+        } else if (code === '0000') {
+          errorDiv.textContent = 'Code must start from 0001, not 0000';
+          errorDiv.style.display = 'block';
+          input.classList.add('is-invalid');
+          helpText.textContent = '';
+        } else {
+          helpText.textContent = 'Valid 4-digit code format';
+          helpText.className = 'form-text text-success';
+          input.classList.remove('is-invalid');
+          input.classList.add('is-valid');
+          // Check for duplicate code immediately
+          checkDuplicateCode(input, true);
+        }
+      } else {
+        helpText.textContent = '';
+        input.classList.remove('is-invalid', 'is-valid');
+        // Check for duplicate code for other entity types too
+        if (code) {
+          checkDuplicateCode(input, true);
+        }
+      }
+    }
+
+    async function checkDuplicateCode(input, immediate = false) {
+      const code = input.value.trim();
+      const warningDiv = document.getElementById('codeWarning');
+      const warningText = document.getElementById('codeWarningText');
+      
+      // Clear warning
+      warningDiv.style.display = 'none';
+      
+      // Don't check if code is empty or invalid format
+      if (!code || !currentEntityType) {
+        return;
+      }
+
+      // Format code based on entity type
+      let formattedCode = code;
+      let shouldCheck = false;
+      
+      if (currentEntityType === 'locations' || currentEntityType === 'record-types') {
+        // Check if it's a valid code (1-3 digits, not 000)
+        if (code.match(/^\d+$/) && code !== '000') {
+          // Always pad to 3 digits for checking
+          formattedCode = code.padStart(3, '0');
+          shouldCheck = true;
+        }
+      } else if (currentEntityType === 'record-owners') {
+        // Check if it's a valid code (1-4 digits, not 0000)
+        if (code.match(/^\d+$/) && code !== '0000') {
+          // Always pad to 4 digits for checking
+          formattedCode = code.padStart(4, '0');
+          shouldCheck = true;
+        }
+      } else {
+        // For other entity types, check if code is not empty
+        if (code) {
+          formattedCode = code;
+          shouldCheck = true;
+        }
+      }
+
+      if (!shouldCheck) {
+        return;
+      }
+
+      // Clear previous timeout
+      if (codeCheckTimeout) {
+        clearTimeout(codeCheckTimeout);
+      }
+
+      // For immediate check (when code format is complete), check right away
+      // Otherwise debounce
+      const checkFunction = async () => {
+        try {
+          const params = new URLSearchParams({
+            type: currentEntityType,
+            code: formattedCode
+          });
+          
+          if (currentItemId) {
+            params.append('exclude_id', currentItemId);
+          }
+
+          const response = await fetch(`/api/check-code?${params.toString()}`);
+          const data = await response.json();
+
+          if (data.exists) {
+            warningText.textContent = 'Code already taken';
+            warningDiv.style.display = 'block';
+            input.classList.add('is-invalid');
+            input.classList.remove('is-valid');
+          } else {
+            warningDiv.style.display = 'none';
+            warningDiv.textContent = '';
+            // Only show valid if code is in complete format
+            const codeLength = code.length;
+            if ((currentEntityType === 'locations' || currentEntityType === 'record-types') && codeLength === 3) {
+              input.classList.remove('is-invalid');
+              input.classList.add('is-valid');
+            } else if (currentEntityType === 'record-owners' && codeLength === 4) {
+              input.classList.remove('is-invalid');
+              input.classList.add('is-valid');
+            } else if (currentEntityType !== 'locations' && currentEntityType !== 'record-types' && currentEntityType !== 'record-owners') {
+              input.classList.remove('is-invalid');
+              input.classList.add('is-valid');
+            }
+          }
+        } catch (error) {
+          console.error('Error checking code:', error);
+        }
+      };
+
+      if (immediate) {
+        // Check immediately for complete codes
+        checkFunction();
+      } else {
+        // Debounce the check (wait 500ms after user stops typing)
+        codeCheckTimeout = setTimeout(checkFunction, 500);
+      }
+    }
+
+    async function checkDuplicateName(input) {
+      const name = input.value.trim();
+      const warningDiv = document.getElementById('nameWarning');
+      const warningText = document.getElementById('nameWarningText');
+      
+      // Clear warning
+      warningDiv.style.display = 'none';
+      
+      // Don't check if name is empty
+      if (!name || !currentEntityType) {
+        return;
+      }
+
+      // Clear previous timeout
+      if (nameCheckTimeout) {
+        clearTimeout(nameCheckTimeout);
+      }
+
+      // Debounce the check (wait 500ms after user stops typing)
+      nameCheckTimeout = setTimeout(async () => {
+        try {
+          const params = new URLSearchParams({
+            type: currentEntityType,
+            name: name
+          });
+          
+          if (currentItemId) {
+            params.append('exclude_id', currentItemId);
+          }
+
+          const response = await fetch(`/api/check-name?${params.toString()}`);
+          const data = await response.json();
+
+          if (data.exists) {
+            const entityName = entityConfig[currentEntityType]?.display || 'Item';
+            warningText.textContent = `Entered ${entityName.toLowerCase()} already exists`;
+            warningDiv.style.display = 'block';
+            input.classList.add('is-invalid');
+          } else {
+            warningDiv.style.display = 'none';
+            input.classList.remove('is-invalid');
+          }
+        } catch (error) {
+          console.error('Error checking name:', error);
+        }
+      }, 500);
+    }
+
+    function showAddModal() {
+      currentItemId = null;
+      document.getElementById('addEditModalTitle').textContent = 'Add New Item';
+      document.getElementById('itemForm').reset();
+      document.getElementById('codeInput').value = '';
+      document.getElementById('nameInput').value = '';
+      
+      // Update code input placeholder and help text based on entity type
+      const codeInput = document.getElementById('codeInput');
+      const nameInput = document.getElementById('nameInput');
+      const helpText = document.getElementById('codeHelp');
+      const codeError = document.getElementById('codeError');
+      const codeWarning = document.getElementById('codeWarning');
+      const nameWarning = document.getElementById('nameWarning');
+      
+      codeInput.classList.remove('is-invalid', 'is-valid');
+      nameInput.classList.remove('is-invalid', 'is-valid');
+      codeError.style.display = 'none';
+      codeError.textContent = '';
+      codeWarning.style.display = 'none';
+      nameWarning.style.display = 'none';
+      
+      if (currentEntityType === 'locations' || currentEntityType === 'record-types') {
+        codeInput.placeholder = 'Enter 3-digit code (e.g., 001)';
+        codeInput.maxLength = 3;
+        helpText.textContent = 'Code must be exactly 3 digits (e.g., 001)';
+        helpText.className = 'form-text text-muted';
+      } else if (currentEntityType === 'record-owners') {
+        codeInput.placeholder = 'Enter 4-digit code (e.g., 0001)';
+        codeInput.maxLength = 4;
+        helpText.textContent = 'Code must be exactly 4 digits (e.g., 0001)';
+        helpText.className = 'form-text text-muted';
+      } else {
+        codeInput.placeholder = 'Enter code';
+        codeInput.maxLength = 50;
+        helpText.textContent = '';
+      }
+      
+      const modal = new bootstrap.Modal(document.getElementById('addEditModal'));
+      modal.show();
+    }
+
+    function editItem(id, code, name) {
+      currentItemId = id;
+      document.getElementById('addEditModalTitle').textContent = 'Edit Item';
+      document.getElementById('codeInput').value = code;
+      document.getElementById('nameInput').value = name;
+      
+      // Update code input placeholder and help text based on entity type
+      const codeInput = document.getElementById('codeInput');
+      const nameInput = document.getElementById('nameInput');
+      const helpText = document.getElementById('codeHelp');
+      const codeError = document.getElementById('codeError');
+      const codeWarning = document.getElementById('codeWarning');
+      const nameWarning = document.getElementById('nameWarning');
+      
+      codeInput.classList.remove('is-invalid', 'is-valid');
+      nameInput.classList.remove('is-invalid', 'is-valid');
+      codeError.style.display = 'none';
+      codeError.textContent = '';
+      codeWarning.style.display = 'none';
+      nameWarning.style.display = 'none';
+      
+      if (currentEntityType === 'locations' || currentEntityType === 'record-types') {
+        codeInput.placeholder = 'Enter 3-digit code (e.g., 001)';
+        codeInput.maxLength = 3;
+        helpText.textContent = 'Code must be exactly 3 digits (e.g., 001)';
+        helpText.className = 'form-text text-muted';
+      } else if (currentEntityType === 'record-owners') {
+        codeInput.placeholder = 'Enter 4-digit code (e.g., 0001)';
+        codeInput.maxLength = 4;
+        helpText.textContent = 'Code must be exactly 4 digits (e.g., 0001)';
+        helpText.className = 'form-text text-muted';
+      } else {
+        codeInput.placeholder = 'Enter code';
+        codeInput.maxLength = 50;
+        helpText.textContent = '';
+      }
+      
+      // Validate existing code
+      validateCodeFormat(codeInput);
+      
+      // After validation, check for duplicates
+      setTimeout(() => {
+        if (codeInput.value.trim()) {
+          checkDuplicateCode(codeInput, true);
+        }
+      }, 100);
+      
+      const modal = new bootstrap.Modal(document.getElementById('addEditModal'));
+      modal.show();
+    }
+
+    async function saveItem() {
+      const config = entityConfig[currentEntityType];
+      const code = document.getElementById('codeInput').value.trim();
+      const name = document.getElementById('nameInput').value.trim();
+      
+      if (!code || !name) {
+        alert('Both code and name are required');
+        return;
+      }
+
+      // Client-side validation for code format
+      if ((currentEntityType === 'locations' || currentEntityType === 'record-types') && 
+          (!code.match(/^\d{3}$/))) {
+        alert('Code must be exactly 3 digits (e.g., 001)');
+        document.getElementById('codeInput').focus();
+        return;
+      }
+      
+      // Reject 000 for locations and record-types
+      if ((currentEntityType === 'locations' || currentEntityType === 'record-types') && 
+          code === '000') {
+        alert('Code must start from 001, not 000');
+        document.getElementById('codeInput').focus();
+        return;
+      }
+      
+      if (currentEntityType === 'record-owners' && (!code.match(/^\d{4}$/))) {
+        alert('Code must be exactly 4 digits (e.g., 0001)');
+        document.getElementById('codeInput').focus();
+        return;
+      }
+      
+      // Reject 0000 for record-owners
+      if (currentEntityType === 'record-owners' && code === '0000') {
+        alert('Code must start from 0001, not 0000');
+        document.getElementById('codeInput').focus();
+        return;
+      }
+
+      const data = { code, name };
+
+      try {
+        let response;
+        if (currentItemId) {
+          // Update
+          response = await fetch(`/api/${config.api}/${currentItemId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          });
+        } else {
+          // Add
+          response = await fetch(`/api/${config.api}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          });
+        }
+
+        if (response.ok) {
+          alert(currentItemId ? 'Item updated successfully!' : 'Item added successfully!');
+          bootstrap.Modal.getInstance(document.getElementById('addEditModal')).hide();
+          document.getElementById('entitySearch').value = '';
+          await loadItems(currentEntityType);
+        } else {
+          const errorData = await response.json();
+          const errorMessage = errorData.error || errorData.message || 'Unknown error';
+          alert('Error saving item: ' + errorMessage);
+          // Show error in form
+          if (errorMessage.includes('Duplicate')) {
+            document.getElementById('codeError').textContent = errorMessage;
+            document.getElementById('codeError').style.display = 'block';
+            document.getElementById('codeInput').classList.add('is-invalid');
+          }
+        }
+      } catch (error) {
+        console.error('Error saving item:', error);
+        alert('Error saving item: ' + error.message);
+      }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm('Are you sure you want to delete this item?')) {
+        return;
+      }
+
+      const config = entityConfig[currentEntityType];
+      try {
+        const response = await fetch(`/api/${config.api}/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          alert('Item deleted successfully!');
+          document.getElementById('entitySearch').value = '';
+          await loadItems(currentEntityType);
+        } else {
+          alert('Error deleting item');
+        }
+      } catch (error) {
+        console.error('Error deleting item:', error);
+        alert('Error deleting item: ' + error.message);
+      }
+    }
+
+    async function loadRecordCodes() {
+      try {
+        const response = await fetch('/api/record-codes');
+        const codes = await response.json();
+        allRecordCodes = codes;
+        renderRecordCodes(codes);
+      } catch (error) {
+        console.error('Error loading record codes:', error);
+        alert('Error loading record codes: ' + error.message);
+      }
+    }
+
+    function renderRecordCodes(codes) {
+      filteredRecordCodes = codes;
+      recordCodesCurrentPage = 1;
+      renderPaginatedRecordCodes();
+    }
+
+    function renderPaginatedRecordCodes() {
+      const tbody = document.getElementById('recordCodesTableBody');
+      const paginationContainer = document.getElementById('recordCodesPaginationContainer');
+      tbody.innerHTML = '';
+      
+      if (filteredRecordCodes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No record codes found</td></tr>';
+        paginationContainer.style.display = 'none';
+        return;
+      }
+
+      paginationContainer.style.display = 'flex';
+      
+      // Calculate pagination
+      const totalPages = Math.ceil(filteredRecordCodes.length / recordCodesItemsPerPage);
+      const startIndex = (recordCodesCurrentPage - 1) * recordCodesItemsPerPage;
+      const endIndex = startIndex + recordCodesItemsPerPage;
+      const pageCodes = filteredRecordCodes.slice(startIndex, endIndex);
+      
+      // Render codes for current page
+      pageCodes.forEach(code => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${code.owner_name} (${code.owner_code})</td>
+          <td>${code.type_name} (${code.type_code})</td>
+          <td>${code.record_name || '(No name)'}</td>
+          <td>${code.code}</td>
+          <td>
+            <button class="btn btn-sm btn-primary me-2" onclick="editRecordCode(${code.id}, '${(code.record_name || '').replace(/'/g, "\\'")}', '${code.code}')">
+              <i class="bi bi-pencil"></i> Edit
+            </button>
+            <button class="btn btn-sm btn-danger" onclick="deleteRecordCode(${code.id})">
+              <i class="bi bi-trash"></i> Delete
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      
+      // Update pagination info
+      const paginationInfo = document.getElementById('recordCodesPaginationInfo');
+      paginationInfo.textContent = `Showing ${startIndex + 1}-${Math.min(endIndex, filteredRecordCodes.length)} of ${filteredRecordCodes.length} items`;
+      
+      // Render pagination controls
+      renderRecordCodesPagination(totalPages);
+    }
+
+    function renderRecordCodesPagination(totalPages) {
+      const pagination = document.getElementById('recordCodesPagination');
+      pagination.innerHTML = '';
+      
+      if (totalPages <= 1) {
+        return;
+      }
+      
+      // Previous button
+      const prevLi = document.createElement('li');
+      prevLi.className = `page-item ${recordCodesCurrentPage === 1 ? 'disabled' : ''}`;
+      prevLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changeRecordCodesPage(${recordCodesCurrentPage - 1}); return false;">Previous</a>`;
+      pagination.appendChild(prevLi);
+      
+      // Page numbers
+      const maxVisiblePages = 5;
+      let startPage = Math.max(1, recordCodesCurrentPage - Math.floor(maxVisiblePages / 2));
+      let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+      
+      if (endPage - startPage < maxVisiblePages - 1) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+      }
+      
+      if (startPage > 1) {
+        const firstLi = document.createElement('li');
+        firstLi.className = 'page-item';
+        firstLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changeRecordCodesPage(1); return false;">1</a>`;
+        pagination.appendChild(firstLi);
+        
+        if (startPage > 2) {
+          const ellipsisLi = document.createElement('li');
+          ellipsisLi.className = 'page-item disabled';
+          ellipsisLi.innerHTML = `<span class="page-link">...</span>`;
+          pagination.appendChild(ellipsisLi);
+        }
+      }
+      
+      for (let i = startPage; i <= endPage; i++) {
+        const pageLi = document.createElement('li');
+        pageLi.className = `page-item ${i === recordCodesCurrentPage ? 'active' : ''}`;
+        pageLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changeRecordCodesPage(${i}); return false;">${i}</a>`;
+        pagination.appendChild(pageLi);
+      }
+      
+      if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+          const ellipsisLi = document.createElement('li');
+          ellipsisLi.className = 'page-item disabled';
+          ellipsisLi.innerHTML = `<span class="page-link">...</span>`;
+          pagination.appendChild(ellipsisLi);
+        }
+        
+        const lastLi = document.createElement('li');
+        lastLi.className = 'page-item';
+        lastLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changeRecordCodesPage(${totalPages}); return false;">${totalPages}</a>`;
+        pagination.appendChild(lastLi);
+      }
+      
+      // Next button
+      const nextLi = document.createElement('li');
+      nextLi.className = `page-item ${recordCodesCurrentPage === totalPages ? 'disabled' : ''}`;
+      nextLi.innerHTML = `<a class="page-link" href="#" onclick="event.preventDefault(); changeRecordCodesPage(${recordCodesCurrentPage + 1}); return false;">Next</a>`;
+      pagination.appendChild(nextLi);
+    }
+
+    function changeRecordCodesPage(page) {
+      const totalPages = Math.ceil(filteredRecordCodes.length / recordCodesItemsPerPage);
+      if (page < 1 || page > totalPages) return;
+      recordCodesCurrentPage = page;
+      renderPaginatedRecordCodes();
+      // Scroll to top of table
+      document.getElementById('recordCodesTable').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('recordCodesSearch')?.addEventListener('input', (e) => {
+      const searchText = e.target.value.toLowerCase();
+      const filtered = allRecordCodes.filter(code =>
+        code.owner_name.toLowerCase().includes(searchText) ||
+        code.owner_code.toLowerCase().includes(searchText) ||
+        code.type_name.toLowerCase().includes(searchText) ||
+        code.type_code.toLowerCase().includes(searchText) ||
+        (code.record_name && code.record_name.toLowerCase().includes(searchText)) ||
+        code.code.toLowerCase().includes(searchText)
+      );
+      filteredRecordCodes = filtered;
+      recordCodesCurrentPage = 1;
+      renderPaginatedRecordCodes();
+    });
+
+    // Record Codes items per page change handler
+    document.getElementById('recordCodesItemsPerPage')?.addEventListener('change', (e) => {
+      recordCodesItemsPerPage = parseInt(e.target.value);
+      recordCodesCurrentPage = 1;
+      renderPaginatedRecordCodes();
+    });
+
+    function editRecordCode(id, recordName, code) {
+      currentRecordCodeId = id;
+      document.getElementById('editRecordName').value = recordName || '';
+      document.getElementById('editCode').value = code;
+      const modal = new bootstrap.Modal(document.getElementById('editRecordCodeModal'));
+      modal.show();
+    }
+
+    async function saveRecordCodeEdit() {
+      const recordName = document.getElementById('editRecordName').value.trim();
+      const code = document.getElementById('editCode').value.trim();
+
+      if (!recordName || !code) {
+        alert('Both record name and code are required');
+        return;
+      }
+
+      try {
+        const currentCode = allRecordCodes.find(c => c.id === currentRecordCodeId);
+        if (!currentCode) {
+          alert('Record code not found');
+          return;
+        }
+
+        const updateResponse = await fetch(`/api/record-codes/${currentRecordCodeId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            owner_id: currentCode.owner_id,
+            type_id: currentCode.type_id,
+            record_name: recordName,
+            code: code
+          })
+        });
+
+        if (updateResponse.ok) {
+          alert('Record code updated successfully!');
+          bootstrap.Modal.getInstance(document.getElementById('editRecordCodeModal')).hide();
+          await loadRecordCodes();
+        } else {
+          const error = await updateResponse.json();
+          alert('Error updating record code: ' + (error.message || 'Unknown error'));
+        }
+      } catch (error) {
+        console.error('Error updating record code:', error);
+        alert('Error updating record code: ' + error.message);
+      }
+    }
+
+    async function deleteRecordCode(id) {
+      if (!confirm('Are you sure you want to delete this record code?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/record-codes/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          alert('Record code deleted successfully!');
+          await loadRecordCodes();
+        } else {
+          alert('Error deleting record code');
+        }
+      } catch (error) {
+        console.error('Error deleting record code:', error);
+        alert('Error deleting record code: ' + error.message);
+      }
+    }
+
+    function refreshRecordCodes() {
+      loadRecordCodes();
+    }
+
+    async function showAddRecordCodeModal() {
+      // Reset form
+      document.getElementById('addRecordCodeForm').reset();
+      document.getElementById('addOwnerId').innerHTML = '<option value="">Select Owner...</option>';
+      document.getElementById('addTypeId').innerHTML = '<option value="">Select Type...</option>';
+
+      try {
+        // Load owners
+        const ownersResponse = await fetch('/api/record-owners');
+        const owners = await ownersResponse.json();
+        const ownerSelect = document.getElementById('addOwnerId');
+        owners.forEach(owner => {
+          const option = document.createElement('option');
+          option.value = owner.id;
+          option.textContent = `${owner.code} - ${owner.name}`;
+          ownerSelect.appendChild(option);
+        });
+
+        // Load types
+        const typesResponse = await fetch('/api/record-types');
+        const types = await typesResponse.json();
+        const typeSelect = document.getElementById('addTypeId');
+        types.forEach(typeItem => {
+          const option = document.createElement('option');
+          option.value = typeItem.id;
+          option.textContent = `${typeItem.code} - ${typeItem.name}`;
+          typeSelect.appendChild(option);
+        });
+
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('addRecordCodeModal'));
+        modal.show();
+      } catch (error) {
+        console.error('Error loading data for add modal:', error);
+        alert('Error loading data: ' + error.message);
+      }
+    }
+
+    async function saveRecordCodeAdd() {
+      const ownerId = document.getElementById('addOwnerId').value;
+      const typeId = document.getElementById('addTypeId').value;
+      const recordName = document.getElementById('addRecordName').value.trim();
+      const code = document.getElementById('addCode').value.trim();
+
+      if (!ownerId || !typeId || !recordName || !code) {
+        alert('All fields are required');
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/record-codes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            owner_id: parseInt(ownerId),
+            type_id: parseInt(typeId),
+            record_name: recordName,
+            code: code
+          })
+        });
+
+        if (response.ok) {
+          alert('Record code added successfully!');
+          bootstrap.Modal.getInstance(document.getElementById('addRecordCodeModal')).hide();
+          await loadRecordCodes();
+        } else {
+          const error = await response.json();
+          alert('Error adding record code: ' + (error.error || error.message || 'Unknown error'));
+        }
+      } catch (error) {
+        console.error('Error adding record code:', error);
+        alert('Error adding record code: ' + error.message);
+      }
+    }
+
+    // Additional scroll handling for DB Arrangements specific containers
+    document.addEventListener('DOMContentLoaded', () => {
+      const scrollToTopBtn = document.getElementById('scrollToTopBtn');
+      if (!scrollToTopBtn) return;
+
+      const mainContent = document.querySelector('.db-main-content');
+      const itemsContainer = document.querySelector('.db-items-container');
+      const recordCodesView = document.getElementById('recordCodesView');
+      const tableWrapper = document.querySelector('.table-wrapper');
+
+      function checkScrollPosition() {
+        const windowScroll = window.pageYOffset || document.documentElement.scrollTop;
+        const mainScroll = mainContent ? mainContent.scrollTop : 0;
+        const itemsScroll = itemsContainer ? itemsContainer.scrollTop : 0;
+        const codesScroll = recordCodesView ? recordCodesView.scrollTop : 0;
+        const tableScroll = tableWrapper ? tableWrapper.scrollTop : 0;
+        
+        if (windowScroll > 300 || mainScroll > 300 || itemsScroll > 300 || codesScroll > 300 || tableScroll > 300) {
+          scrollToTopBtn.classList.add('show');
+        } else {
+          scrollToTopBtn.classList.remove('show');
+        }
+      }
+
+      if (mainContent) {
+        mainContent.addEventListener('scroll', checkScrollPosition);
+      }
+      if (itemsContainer) {
+        itemsContainer.addEventListener('scroll', checkScrollPosition);
+      }
+      if (recordCodesView) {
+        recordCodesView.addEventListener('scroll', checkScrollPosition);
+      }
+      if (tableWrapper) {
+        tableWrapper.addEventListener('scroll', checkScrollPosition);
+      }
+    });
+  </script>
+
+  <style>
+    .db-arrangements-container {
+      display: flex;
+      gap: 20px;
+      min-height: calc(100vh - 150px);
+    }
+
+    .db-sidebar {
+      width: 280px;
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border-color);
+      height: fit-content;
+    }
+
+    .db-sidebar-title h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: var(--text-primary);
+      padding-bottom: 15px;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .db-sidebar-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .db-sidebar-btn {
+      padding: 12px 16px;
+      text-align: left;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: white;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .db-sidebar-btn:hover {
+      background-color: var(--sidebar-hover);
+      color: white;
+      border-color: var(--sidebar-hover);
+      transform: translateX(3px);
+    }
+
+    .db-sidebar-btn.active {
+      background-color: var(--primary-green);
+      color: white;
+      border-color: var(--primary-green);
+    }
+
+    .db-sidebar-btn i {
+      font-size: 16px;
+      width: 20px;
+    }
+
+    .db-main-content {
+      flex: 1;
+      background: white;
+      border-radius: 8px;
+      padding: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border-color);
+      min-height: 600px;
+    }
+
+    .db-content-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      min-height: 600px;
+      text-align: center;
+      color: var(--text-muted);
+      padding: 40px;
+    }
+
+    .db-content-placeholder h3 {
+      font-size: 20px;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+
+    .db-entity-view {
+      padding: 30px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .db-entity-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .db-entity-header h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .db-entity-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .db-search-container {
+      position: relative;
+      width: 300px;
+    }
+
+    .db-search-container i {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      z-index: 1;
+    }
+
+    .db-search-container input {
+      padding-left: 40px;
+    }
+
+    .db-items-container {
+      margin-top: 20px;
+    }
+
+    .table-wrapper {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border-color);
+      margin-top: 20px;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: visible;
+    }
+
+    .db-item-row {
+      padding: 15px !important;
+    }
+
+    .db-item-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .db-item-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .db-empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+
+    #recordCodesTable {
+      font-size: 14px;
+      width: 100%;
+      margin: 0;
+      border-collapse: collapse;
+    }
+
+    #recordCodesTable th {
+      font-weight: 700;
+      background-color: #f8f9fa;
+      white-space: nowrap;
+      padding: 16px 12px;
+    }
+
+    #recordCodesTable td {
+      vertical-align: middle;
+      padding: 14px 12px;
+      word-wrap: break-word;
+      max-width: 300px;
+    }
+
+    #recordCodesTable tbody tr {
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    #recordCodesTable tbody tr:hover {
+      background-color: var(--table-hover);
+    }
+
+    #recordCodesView {
+      display: flex;
+      flex-direction: column;
+      min-height: 600px;
+    }
+
+    #recordCodesView .table-wrapper {
+      flex: 1;
+      min-height: 200px;
+    }
+
+  </style>
+{% endblock %}
